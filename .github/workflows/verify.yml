@@ -3,10 +3,16 @@ name: verify
 # The checks every change to main must pass: typecheck, lint, the runtime and
 # match handoff tests against Postgres, and the client tests. One copy, called
 # by build-and-deploy.yml on every push and by pr-checks.yml on every pull
-# request. deps-land.yml repeats these steps for the autopilot's branches.
+# request, and by deps-land.yml on the autopilot's branches. The ruleset on main
+# requires its check, `verify / verify`, on every commit that reaches main.
 
 on:
   workflow_call:
+    inputs:
+      ref:
+        description: commit to check; empty means the commit that started the run
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -32,6 +38,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - name: Set up pnpm

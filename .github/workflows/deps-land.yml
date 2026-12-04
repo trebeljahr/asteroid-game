@@ -61,58 +61,15 @@ jobs:
           { echo "branch=$branch"; echo "sha=$sha"; echo "land=$land"; } >> "$GITHUB_OUTPUT"
           echo "$branch at $sha, land=$land"
 
-  # Checks: the same steps verify.yml runs on every push to main.
+  # Checks: verify.yml, the same workflow build-and-deploy.yml calls. Called from a job
+  # named verify, it reports as `verify / verify`, the check the ruleset on main
+  # requires. The check lands on the commit that started this run, so a rebased
+  # branch is dispatched on its own ref (see the land job), never on main.
   verify:
     needs: [target]
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: mirror.gcr.io/library/postgres:16-alpine
-        env:
-          POSTGRES_USER: asteroid_ci
-          POSTGRES_PASSWORD: asteroid_ci
-          POSTGRES_DB: asteroid_ci
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U asteroid_ci"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
-    steps:
-      - name: Check out the branch
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.target.outputs.sha }}
-          persist-credentials: false
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 10.33.2
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Typecheck
-        run: pnpm run check
-
-      - name: Lint
-        run: pnpm exec biome check --diagnostic-level=error .
-
-      - name: Runtime and match handoff tests
-        env:
-          TEST_DATABASE_URL: postgres://asteroid_ci:asteroid_ci@127.0.0.1:5432/asteroid_ci
-        run: pnpm run test:runtime-security && pnpm run test:server
-
-      - name: Client tests
-        run: pnpm run test:client
+    uses: ./.github/workflows/verify.yml
+    with:
+      ref: ${{ needs.target.outputs.sha }}
 
   land:
     needs: [target, verify]
@@ -156,6 +113,7 @@ jobs:
             echo "::error::$BRANCH does not rebase onto main cleanly"; exit 1
           fi
           git push -q origin "HEAD:refs/heads/$next"
-          gh workflow run deps-land.yml --ref main -f branch="$next" -f land=true
+          # On the new branch itself: the required check must sit on its tip.
+          gh workflow run deps-land.yml --ref "$next" -f branch="$next" -f land=true
           git push -q origin --delete "$BRANCH" || true
           echo "main moved: rebased onto $(git rev-parse --short origin/main) as $next, checks run again"
