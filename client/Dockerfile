@@ -17,7 +17,15 @@ RUN pnpm run build:client
 FROM mirror.gcr.io/library/node:24.23.0-bookworm-slim AS runtime
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+# `apt-get upgrade` takes today's Debian security fixes on every build,
+# before the node base image is republished with them. This image never
+# runs npm or npx, and the npm bundled in the base image carries its own
+# dependencies, which a scanner reports and no app update fixes: removed.
+RUN apt-get update \
+  && apt-get upgrade -y \
+  && apt-get install -y --no-install-recommends curl \
+  && rm -rf /var/lib/apt/lists/* \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 COPY --from=build /app/client/dist ./dist
 COPY --from=build /app/client/server.mjs ./server.mjs
