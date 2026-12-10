@@ -1,4 +1,4 @@
-FROM mirror.gcr.io/library/node:24.23.0-bookworm-slim AS build
+FROM mirror.gcr.io/library/node:24.24.0-bookworm-slim AS build
 WORKDIR /app
 
 RUN npm install -g pnpm@10.33.2
@@ -14,7 +14,7 @@ COPY client ./client
 
 RUN pnpm run build:client
 
-FROM mirror.gcr.io/library/node:24.23.0-bookworm-slim AS runtime
+FROM mirror.gcr.io/library/node:24.24.0-bookworm-slim AS runtime
 WORKDIR /app
 
 # `apt-get upgrade` takes today's Debian security fixes on every build,
